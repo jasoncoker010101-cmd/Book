@@ -1,0 +1,14 @@
+.git
+.github
+node_modules
+test
+test-results
+test-artifacts
+coverage
+docs
+*.log
+*.png
+.env
+.env.*
+!.env.example
+README.md

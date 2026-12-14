@@ -1,0 +1,8 @@
+{
+  "novels": [
+    {
+      "slug": "gilded-fall",
+      "path": "novels/gilded-fall/book.json"
+    }
+  ]
+}

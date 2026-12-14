@@ -1,41 +1,58 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="system">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
-  <meta name="description" content="Read Gilded Fall.">
-  <title>Gilded Fall — novel</title>
+  <meta name="description" content="A quiet library of serial novels, with comfortable reading tools and a grounded book assistant.">
+  <title>Library — novel</title>
+  <script src="assets/theme-init.js"></script>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/styles.css">
-  <script src="assets/app.js" defer></script>
 </head>
 <body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
   <header class="site-header">
-    <a class="site-brand" href="./" aria-label="Novel home">novel</a>
-    <span class="account-mark" aria-label="Account" title="Account">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <circle cx="12" cy="8" r="3.4"></circle>
-        <path d="M5.5 20c.5-3.7 2.8-5.7 6.5-5.7s6 2 6.5 5.7"></path>
-      </svg>
-    </span>
+    <div class="site-header-inner">
+      <a class="site-brand" href="./" aria-label="Novel library home">novel</a>
+      <div class="site-actions">
+        <button class="icon-button theme-toggle" type="button" data-theme-toggle
+          aria-label="Switch color theme" title="Color theme">
+          <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6z"></path>
+          </svg>
+          <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2.4M12 19.6V22M2 12h2.4M19.6 12H22M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M19.1 4.9l-1.7 1.7M6.6 17.4l-1.7 1.7"></path>
+          </svg>
+        </button>
+        <div class="assistant-slot" data-assistant-slot></div>
+      </div>
+    </div>
   </header>
 
-  <main class="library-page">
-    <section class="book-overview" aria-labelledby="novel-title">
-      <div class="book-cover" role="img" aria-label="Gilded Fall book cover placeholder">
-        <span>Gilded Fall</span>
-      </div>
-      <div class="book-details">
-        <h1 id="novel-title">Gilded Fall</h1>
-        <p class="book-description">A boy falls from the sky carrying the last light of the gods. But something is still hunting him.</p>
-      </div>
+  <main class="library-page" id="main">
+    <header class="library-intro">
+      <p class="eyebrow">Library</p>
+      <h1>Stories, kept simple.</h1>
+      <p class="library-summary" id="library-summary">Loading books…</p>
+    </header>
+
+    <section class="library-list" id="library-list" aria-label="Novels">
+      <p class="loading-note">Loading books…</p>
     </section>
 
-    <section class="chapters-section" aria-label="Novel chapters">
-      <nav id="landing-chapter-list" class="landing-chapter-list" aria-label="Chapters">
-        <p class="loading">Loading chapters…</p>
-      </nav>
-    </section>
+    <noscript>
+      <div class="state-block">
+        <h2>JavaScript is required</h2>
+        <p>Novel chapters are loaded from the repository, so scripts need to be enabled to read here.</p>
+      </div>
+    </noscript>
   </main>
+
+  <script src="assets/config.js"></script>
+  <script type="module" src="assets/site.js"></script>
+  <script type="module" src="assets/home.js"></script>
 </body>
 </html>

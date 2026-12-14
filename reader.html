@@ -1,57 +1,183 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="system">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
-  <title>Gilded Fall</title>
+  <meta name="description" content="Read a chapter with adjustable type, saved progress, and a grounded book assistant.">
+  <title>Read — novel</title>
+  <script src="assets/theme-init.js"></script>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="assets/styles.css">
-  <script src="assets/app.js" defer></script>
 </head>
 <body class="reader-body">
-  <header class="reader-topbar">
-    <a class="reader-brand" href="./">Gilded Fall</a>
-    <a class="back-link" href="./">Chapters</a>
-    <div class="reader-actions">
-      <button class="icon-button" id="settings-toggle" aria-label="Reading settings" title="Reading settings">Aa</button>
-      <button class="icon-button" id="assistant-toggle" aria-label="Search this book" title="Search this book">✳</button>
-      <button class="icon-button" id="theme-toggle" aria-label="Toggle color theme" title="Toggle theme">◐</button>
+  <a class="skip-link" href="#chapter-article">Skip to chapter</a>
+
+  <div class="reading-progress" id="reading-progress" role="progressbar"
+    aria-label="Book reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+    <span id="reading-progress-bar"></span>
+  </div>
+
+  <header class="reader-header">
+    <div class="reader-header-inner">
+      <div class="reader-header-start">
+        <a class="site-brand site-brand-reader" href="./" aria-label="Novel library home">novel</a>
+        <span class="reader-separator" aria-hidden="true">/</span>
+        <a class="reader-book-link" id="reader-book-link" href="./">Book</a>
+      </div>
+
+      <div class="reader-actions">
+        <button class="reader-action" id="chapters-toggle" type="button"
+          aria-label="Chapter list" aria-haspopup="dialog" aria-controls="chapters-dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 6h12M4 12h16M4 18h10"></path>
+          </svg>
+          <span class="action-label">Chapters</span>
+        </button>
+        <button class="icon-button" id="settings-toggle" type="button"
+          aria-label="Reading settings" title="Reading settings" aria-haspopup="dialog"
+          aria-controls="settings-dialog">
+          <span class="aa-mark" aria-hidden="true">Aa</span>
+        </button>
+        <button class="icon-button theme-toggle" type="button" data-theme-toggle
+          aria-label="Switch color theme" title="Color theme">
+          <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6z"></path>
+          </svg>
+          <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2.4M12 19.6V22M2 12h2.4M19.6 12H22M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M19.1 4.9l-1.7 1.7M6.6 17.4l-1.7 1.7"></path>
+          </svg>
+        </button>
+        <div class="assistant-slot" data-assistant-slot></div>
+      </div>
     </div>
   </header>
-  <main class="reading-area">
-    <div class="reading-topline" id="chapter-number">CHAPTER 1</div>
-    <article class="chapter-content" id="chapter-content">
-      <p class="loading">Opening chapter…</p>
-    </article>
-    <nav class="chapter-navigation" aria-label="Chapter navigation">
-      <button id="previous-chapter" class="chapter-nav-button" disabled>Previous chapter</button>
-      <button id="next-chapter" class="chapter-nav-button" disabled>Next chapter</button>
-    </nav>
-  </main>
-  <div class="settings-popover" id="settings-popover" hidden>
-    <div class="popover-heading">Reading settings <button class="plain-close" data-close="settings">×</button></div>
-    <label for="font-size">Text size <output id="font-size-value">19px</output></label>
-    <input id="font-size" type="range" min="16" max="25" value="19">
-    <label for="line-height">Line spacing</label>
-    <select id="line-height">
-      <option value="1.7">Comfortable</option>
-      <option value="1.9">Relaxed</option>
-      <option value="1.5">Compact</option>
-    </select>
-  </div>
-  <section class="assistant-panel" id="assistant-panel" hidden aria-label="Book search assistant">
-    <div class="assistant-head">
-      <strong>Book assistant</strong>
-      <button class="plain-close" data-close="assistant">×</button>
+
+  <main class="reading-area" id="main">
+    <div class="chapter-shell">
+      <div class="chapter-loading" id="chapter-loading" aria-busy="true">
+        <p class="sr-only">Loading chapter…</p>
+        <div class="chapter-skeleton" aria-hidden="true">
+          <span class="skeleton-block skeleton-kicker"></span>
+          <span class="skeleton-block skeleton-heading"></span>
+          <span class="skeleton-block skeleton-line"></span>
+          <span class="skeleton-block skeleton-line"></span>
+          <span class="skeleton-block skeleton-line skeleton-line-short"></span>
+          <span class="skeleton-block skeleton-line"></span>
+          <span class="skeleton-block skeleton-line"></span>
+        </div>
+      </div>
+
+      <div class="chapter-error" id="chapter-error" role="alert" hidden>
+        <p class="eyebrow">Reading error</p>
+        <h1 id="chapter-error-title">This chapter could not be loaded.</h1>
+        <p id="chapter-error-message">Check your connection and try again.</p>
+        <div class="state-actions">
+          <button class="button" id="chapter-error-retry" type="button">Try again</button>
+          <a class="button button-quiet" id="chapter-error-back" href="./">Back to book</a>
+        </div>
+      </div>
+
+      <article class="chapter-article" id="chapter-article" hidden>
+        <header class="chapter-header">
+          <p class="chapter-kicker" id="chapter-kicker"></p>
+          <h1 class="chapter-title" id="chapter-title"></h1>
+          <p class="chapter-progress-label" id="chapter-progress-label"></p>
+        </header>
+
+        <div class="chapter-content" id="chapter-content"></div>
+
+        <nav class="chapter-pager" id="chapter-pager" aria-label="Chapter navigation" hidden>
+          <a class="chapter-pager-link chapter-pager-previous" id="previous-chapter" href="#">
+            <span class="chapter-pager-direction">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16 10H4M9 5l-5 5 5 5"></path></svg>
+              Previous
+            </span>
+            <span class="chapter-pager-title" id="previous-title">Start of book</span>
+          </a>
+          <a class="chapter-pager-link chapter-pager-next" id="next-chapter" href="#">
+            <span class="chapter-pager-direction">
+              Next
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5"></path></svg>
+            </span>
+            <span class="chapter-pager-title" id="next-title">End of available chapters</span>
+          </a>
+        </nav>
+      </article>
     </div>
-    <p class="assistant-prompt">What may I help you with?</p>
-    <p class="assistant-hint">Search across the chapters of Gilded Fall.</p>
-    <form id="search-form">
-      <input id="book-search" type="search" placeholder="Search this book…" autocomplete="off">
-      <button type="submit" aria-label="Search">→</button>
-    </form>
-    <div id="search-results" class="search-results" aria-live="polite"></div>
-    <p class="assistant-footnote">This version searches the saved chapter text. AI answers and model selection are not connected yet.</p>
-  </section>
+  </main>
+
+  <dialog class="sheet-dialog" id="chapters-dialog" aria-labelledby="chapters-dialog-title">
+    <div class="dialog-panel">
+      <header class="dialog-head">
+        <div>
+          <p class="eyebrow">Contents</p>
+          <h2 id="chapters-dialog-title">Chapters</h2>
+          <p class="dialog-subtitle" id="chapters-book-title"></p>
+        </div>
+        <button class="icon-button dialog-close" type="button" data-close-dialog aria-label="Close chapter list">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+        </button>
+      </header>
+      <div class="dialog-body">
+        <ol class="chapter-list chapter-list-dialog" id="chapter-list-dialog"></ol>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="sheet-dialog" id="settings-dialog" aria-labelledby="settings-dialog-title">
+    <div class="dialog-panel settings-panel">
+      <header class="dialog-head">
+        <div>
+          <p class="eyebrow">Reading</p>
+          <h2 id="settings-dialog-title">Reading settings</h2>
+        </div>
+        <button class="icon-button dialog-close" type="button" data-close-dialog aria-label="Close reading settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+        </button>
+      </header>
+
+      <div class="dialog-body settings-body">
+        <div class="settings-group">
+          <div class="settings-label-row">
+            <label for="font-size">Text size</label>
+            <output id="font-size-value" for="font-size">19px</output>
+          </div>
+          <input id="font-size" type="range" min="16" max="26" step="1" value="19">
+          <div class="range-scale" aria-hidden="true"><span>Smaller</span><span>Larger</span></div>
+        </div>
+
+        <div class="settings-group">
+          <div class="settings-label-row"><span class="settings-label">Line spacing</span></div>
+          <div class="segmented" role="group" aria-label="Line spacing">
+            <button type="button" data-line-height="1.5">Compact</button>
+            <button type="button" data-line-height="1.75">Normal</button>
+            <button type="button" data-line-height="2">Relaxed</button>
+            <button type="button" data-line-height="2.25">Airy</button>
+          </div>
+        </div>
+
+        <div class="settings-group">
+          <div class="settings-label-row"><span class="settings-label">Appearance</span></div>
+          <div class="segmented segmented-three" role="group" aria-label="Color theme">
+            <button type="button" data-theme-choice="light">Light</button>
+            <button type="button" data-theme-choice="dark">Dark</button>
+            <button type="button" data-theme-choice="system">System</button>
+          </div>
+        </div>
+
+        <div class="settings-footer">
+          <button class="button button-quiet" id="reset-settings" type="button">Reset text settings</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="reader-toast" id="reader-toast" role="status" aria-live="polite"></div>
+
+  <script src="assets/config.js"></script>
+  <script type="module" src="assets/site.js"></script>
+  <script type="module" src="assets/reader.js"></script>
 </body>
 </html>
