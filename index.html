@@ -3,50 +3,18 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f6f3ec">
-  <meta name="description" content="A quiet place to read stories.">
-  <title>Bookroom — A place to read</title>
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="Gilded Fall — chapters">
+  <title>Gilded Fall</title>
   <link rel="stylesheet" href="assets/styles.css">
   <script src="assets/app.js" defer></script>
 </head>
 <body>
-  <header class="topbar">
-    <a class="brand" href="./" aria-label="Bookroom home"><span class="brand-mark">b.</span><span>bookroom</span></a>
-    <nav><a class="nav-link active" href="./">Library</a><a class="nav-link" href="#about">About</a></nav>
-    <button class="icon-button" id="theme-toggle" aria-label="Toggle color theme" title="Toggle theme">☾</button>
-  </header>
   <main class="library-page">
-    <section class="welcome">
-      <p class="eyebrow">YOUR PERSONAL LIBRARY</p>
-      <h1>A little space<br><em>to get lost in a story.</em></h1>
-      <p class="welcome-copy">Pick up where you left off, or find something new to read.</p>
-    </section>
-    <section class="library-section">
-      <div class="section-heading"><div><p class="eyebrow">THE BOOKSHELF</p><h2>Your library</h2></div><span class="muted" id="book-count">1 book</span></div>
-      <article class="book-card">
-        <a class="cover-link" href="reader.html" aria-label="Read Gilded Fall">
-          <div class="book-cover">
-            <span class="cover-kicker">A NOVEL</span>
-            <span class="cover-title">GILDED<br>FALL</span>
-            <span class="cover-rule"></span>
-            <span class="cover-subtitle">THE SKY WAS ONLY THE BEGINNING</span>
-            <span class="cover-orbit orbit-one"></span><span class="cover-orbit orbit-two"></span>
-            <span class="cover-bottom">BOOKROOM EDITION</span>
-          </div>
-        </a>
-        <div class="book-info">
-          <div class="book-status">CURRENTLY READING</div>
-          <h3><a href="reader.html">Gilded Fall</a></h3>
-          <p class="book-description">A boy falls from the sky carrying the last light of the gods. But something is still hunting him.</p>
-          <div class="book-meta"><span>2 chapters</span><span class="dot"></span><span>Fantasy</span></div>
-          <div class="book-progress"><span id="progress-fill"></span></div>
-          <div class="progress-caption"><span id="progress-label">Not started</span><a href="reader.html" class="continue-link">Start reading <span>↗</span></a></div>
-        </div>
-      </article>
-      <div class="shelf-note"><span class="note-star">✳</span><span>More stories will find their place here as you add them.</span></div>
-    </section>
-    <section class="about-section" id="about"><p class="eyebrow">MADE FOR STORIES</p><h2>Just you, the page,<br>and whatever comes next.</h2><p>Your reading progress stays on this device. New chapters can be added to the library as they're written.</p></section>
+    <h1 class="novel-title">Gilded Fall</h1>
+    <nav id="landing-chapter-list" class="landing-chapter-list" aria-label="Chapters">
+      <p class="loading">Loading chapters…</p>
+    </nav>
   </main>
-  <footer class="footer"><span>BOOKROOM</span><span>Made for the love of stories.</span></footer>
 </body>
 </html>
