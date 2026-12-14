@@ -4,17 +4,38 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#ffffff">
-  <meta name="description" content="Gilded Fall — chapters">
-  <title>Gilded Fall</title>
+  <meta name="description" content="Read Gilded Fall.">
+  <title>Gilded Fall — novel</title>
   <link rel="stylesheet" href="assets/styles.css">
   <script src="assets/app.js" defer></script>
 </head>
 <body>
+  <header class="site-header">
+    <a class="site-brand" href="./" aria-label="Novel home">novel</a>
+    <span class="account-mark" aria-label="Account" title="Account">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="8" r="3.4"></circle>
+        <path d="M5.5 20c.5-3.7 2.8-5.7 6.5-5.7s6 2 6.5 5.7"></path>
+      </svg>
+    </span>
+  </header>
+
   <main class="library-page">
-    <h1 class="novel-title">Gilded Fall</h1>
-    <nav id="landing-chapter-list" class="landing-chapter-list" aria-label="Chapters">
-      <p class="loading">Loading chapters…</p>
-    </nav>
+    <section class="book-overview" aria-labelledby="novel-title">
+      <div class="book-cover" role="img" aria-label="Gilded Fall book cover placeholder">
+        <span>Gilded Fall</span>
+      </div>
+      <div class="book-details">
+        <h1 id="novel-title">Gilded Fall</h1>
+        <p class="book-description">A boy falls from the sky carrying the last light of the gods. But something is still hunting him.</p>
+      </div>
+    </section>
+
+    <section class="chapters-section" aria-label="Novel chapters">
+      <nav id="landing-chapter-list" class="landing-chapter-list" aria-label="Chapters">
+        <p class="loading">Loading chapters…</p>
+      </nav>
+    </section>
   </main>
 </body>
 </html>
