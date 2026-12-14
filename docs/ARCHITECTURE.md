@@ -4,14 +4,15 @@
 
 ```text
 Browser
-  index.html / book.html / reader.html
+  index.html / book.html / reader.html / import.html
   assets/*.js
     |
     |-- fetches chapter files from novels/ (static)
     |-- searches chapters and renders reader tools
     |-- stores progress, display settings, library, and study state in localStorage
     |
-    `-- POST /api/assistant (only when the reader asks)
+    |-- POST /api/assistant (only when the reader asks)
+    `-- POST /api/import/preview and /api/import/save (only from importer)
              |
              v
 Node 20 server
@@ -19,18 +20,24 @@ Node 20 server
   /api/config
   /api/health
   /api/assistant
+  /api/import/providers
+  /api/import/library
+  /api/import/preview
+  /api/import/save
     |
     |-- shared Markdown parser
     |-- novel + reference index
     |-- BM25 retrieval and passage context
     |-- answer prompt and answer validation
+    |-- importer format, web, export, and chapter detection modules
+    |-- preview store and atomic novel writes
     `-- provider adapter (OpenAI / Anthropic / Google)
              |
              v
         Provider API using a server-side key
 ```
 
-The browser never receives provider credentials. GitHub Pages can host the left side only; the right side needs a Node host.
+The browser never receives provider credentials or the import token in committed files. GitHub Pages can host the left side only; the right side needs a Node host with writable storage.
 
 ## Reading pages
 
@@ -59,6 +66,30 @@ All platform state is local to the browser origin:
 There is no account layer, database, or sync service. A new browser or a different origin starts with empty platform state.
 
 The pages use no external fonts, cover images, or third-party frontend scripts. The visual system is strictly black, white, and grey.
+
+## Importer flow
+
+`import.html` is a separate page and does not change reader logic. Its flow is:
+
+1. `GET /api/import/providers` reports whether an import service answered, which formats exist, provider descriptors, auth mode, and limits. It does not require a token.
+2. The page enables preview only after that check succeeds. If no service answers, it reports the limitation and keeps Preview disabled.
+3. `POST /api/import/preview` accepts multipart uploads or JSON web addresses. `GET /api/import/library` and save operations require the import token when the server has one.
+4. Upload parsing turns EPUB, PDF, DOCX, TXT, Markdown, and ZIP content into text documents plus optional metadata. JSON and CSV exports use the export path.
+5. `splitTextIntoChapters()` finds headings, filename hints, and chapter numbers. `prepareChapters()` orders them naturally, fingerprints bodies for duplicates, finds missing number ranges, marks sections without a reliable heading, and makes chapter numbers unique for the preview.
+6. The preview keeps chapter bodies in server memory under a random ID for `IMPORT_PREVIEW_TTL_MS`. The browser receives titles, numbers, order, warnings, short excerpts, and a duplicate flag, not the full book.
+7. Manual corrections return chapter inclusion, number, and title only. Book title, slug, author, description, and genre can be corrected for a new novel.
+8. Saving a new novel writes a temporary directory under `novels/`, then renames it into place and atomically updates `novels/index.json`. A failed index update removes the new directory.
+9. Saving additional chapters writes new files with exclusive-create flags, then atomically updates the existing `book.json` and inserts the new chapter entries in number order. It never rewrites an existing chapter file.
+10. Saves are serialized inside one process. After a successful write, `libraryStore.reload()` refreshes retrieval for the assistant. If reload fails, the response says files were saved but the cache did not refresh.
+
+The provider architecture lives in `server/importers/providers.js`.
+
+- Web providers are registered with a descriptor and a `run(urls)` function. The generic public-web provider is active.
+- Reading-app providers are descriptors. The user-export provider is active. The official account-API descriptor is explicitly unavailable because no authorized integration exists.
+- Adding a provider means implementing its adapter and registering it; preview and save do not need site-specific branches.
+- A provider is never reported as available merely because a descriptor exists.
+
+The public-web importer allows only `http` and `https`, rejects embedded credentials and private/local hostnames, resolves DNS and rejects private addresses, rechecks redirects, uses no cookies or account credentials, caps redirects, time, and bytes, and accepts only HTML or plain text. Sign-in, payment, and DRM responses become explanations, not bypass attempts.
 
 ## Assistant request flow
 
@@ -133,13 +164,23 @@ Only providers with a configured key are exposed as available. An unconfigured p
 - Security headers include `nosniff`, `same-origin` referrer policy, and `DENY` framing.
 - Request logging is off by default and never logs message text.
 - Static serving allows only known pages, `assets/`, `shared/`, and `novels/`, with path traversal checks.
+- Import writes require `X-Import-Token` when `IMPORT_TOKEN` is set, compared in constant time. Without a token, writes are limited to loopback unless `IMPORT_ALLOW_LOCAL=false` disables them.
+- The import token is not written to `assets/config.js` or any committed browser file. The importer keeps it in `sessionStorage` for that tab.
+- Imported library paths and chapter paths are resolved and checked to stay inside the library/book directory. New chapter files use exclusive creation.
+- Upload count, per-import bytes, decompressed bytes, chapter count, and preview lifetime are capped by server config.
+- Web imports block private and local network targets and do not forward browser cookies or authorization headers.
 
 ## Known limits
 
 - In-memory rate limits reset when the process restarts and are per process. Multiple server instances need a shared limiter.
 - Lexical retrieval can miss paraphrases that share no vocabulary; provider query expansion reduces but does not eliminate this.
 - Live provider calls require keys and a host. The included automated tests use local HTTP test doubles for adapter and route behavior, not production AI responses.
-- GitHub Pages alone cannot provide the assistant API.
-- Reader accounts, cloud sync, uploads, public profiles, comments, and community features are not implemented.
+- GitHub Pages alone cannot provide the assistant API or persist imports. A static page also cannot serve chapter files written on another host.
+- Importer previews are in memory and disappear on restart. Save is serialized per process, not coordinated across multiple server instances sharing a directory.
+- Official reading-app account APIs are not implemented. Each needs its own authorized integration and server credentials. User-supplied JSON/CSV exports work.
+- Web import supports public server-rendered HTML and plain text. It does not run JavaScript, sign in, bypass paywalls or DRM, or read pages that block automated requests.
+- PDF import needs a text layer. Scanned PDFs need OCR, which is not included.
+- Binary formats are normalized to Markdown chapter files. Prose is not rewritten or summarized, but fonts, images, page headers, exact line breaks, and source formatting are not preserved byte-for-byte.
+- Reader accounts, cloud sync, public profiles, comments, and community features are not implemented.
 - The site does not generate canon character profiles, relationship graphs, or event timelines. Character notes in the notebook are entered by the reader.
 - Search is local lexical matching over the actual chapter files, not semantic search.

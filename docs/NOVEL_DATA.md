@@ -1,6 +1,6 @@
 # Novel, chapter, and reference data
 
-The reader and assistant both read the files under `novels/`. Chapter prose is not copied into JavaScript and should never be rewritten as part of a website change.
+The reader and assistant both read the files under `novels/`. Chapter prose is not copied into JavaScript and should never be rewritten as part of a website change. The importer writes new files in the same layout; it does not edit existing chapter files.
 
 ## Library index
 
@@ -63,6 +63,35 @@ The reader assigns each body paragraph an index starting at `0`. The assistant u
 
 Do not reorder or merge paragraphs casually: paragraph indices are how saved citations and reading anchors resolve. If chapter prose must change, the author should make that change explicitly, then the site will parse the new file.
 
+## Imported novels
+
+A new import creates:
+
+```text
+novels/<slug>/
+  book.json
+  chapters/
+    0001-chapter-title.md
+    0002-next-chapter.md
+```
+
+`book.json` contains `title`, `author`, `description`, `genre`, and the ordered `chapters` list. An empty author, description, or genre is written as an empty string. Chapter files contain a generated `# Chapter Title` heading followed by the imported body text. The importer then adds `{ "slug": "<slug>", "path": "novels/<slug>/book.json" }` to `novels/index.json`.
+
+Imported chapter text is carried through as text: the importer detects headings and boundaries, but it does not rewrite, summarize, or continue prose. A preview title correction changes the generated heading and chapter metadata, not the body. Binary formats are normalized into Markdown, so fonts, embedded images, page headers, and exact original line breaks are not reproduced byte-for-byte.
+
+Additional chapters use the target novel's existing chapter folder. New files are created with an exclusive-create flag, the existing `book.json` is updated atomically, and the new entries are inserted by chapter number. Existing chapter files are not opened for writing. A chapter number already present in the target is rejected; change the imported number in the preview.
+
+Import detection rules:
+
+- Heading-like lines include common “Chapter 12”, numbered, titled, and part/section forms, plus filename hints in batch imports.
+- Chapters are ordered by detected number using natural comparison, then by source order when numbers tie or are absent.
+- Duplicate detection uses a normalized fingerprint of chapter body text, not just the title. Matching text is marked and unselected by default.
+- Gaps in detected chapter numbers are reported as possible missing chapters. The importer does not invent chapters to fill them.
+- Sections with no reliable heading remain in the preview as unidentified sections so they can be included, retitled, renumbered, or left out.
+- A preview is kept in server memory for `IMPORT_PREVIEW_TTL_MS` (30 minutes by default). Saving requires that preview; changing source files after preview requires a new preview.
+
+Preview and upload caps come from `MAX_IMPORT_BYTES`, `MAX_IMPORT_FILES`, `MAX_IMPORT_CHAPTERS`, and `MAX_IMPORT_DECOMPRESSED_BYTES`. Saving needs a Node server with a writable `novels/` directory. GitHub Pages cannot write these files.
+
 ## Lore and worldbuilding files
 
 For each novel, the assistant reads these optional directories recursively:
@@ -107,6 +136,8 @@ Across-chapter search also reads the actual chapter files at request time. Addin
 
 ## Adding a novel without changing AI code
 
+Use the importer at `/import.html`, or add files manually:
+
 1. Create `novels/<slug>/book.json`.
 2. Add chapter files under `novels/<slug>/chapters/`.
 3. Optionally add `lore/`, `worldbuilding/`, `notes/`, or `reference/` files.
@@ -114,4 +145,4 @@ Across-chapter search also reads the actual chapter files at request time. Addin
 5. Restart the Node server or wait for `CORPUS_RELOAD_MS` to reload its cache.
 6. Reload the static site.
 
-The reader's chapter count, book page, chapter list, assistant retrieval, and citations all derive from these files.
+The reader's chapter count, book page, chapter list, assistant retrieval, and citations all derive from these files. After an importer save, the running server reloads its library so new chapters are available to the reader and assistant retrieval; if reload fails, the save response warns you to restart the server. A static Pages deployment must receive the new files through a deployment before its reader can fetch them.

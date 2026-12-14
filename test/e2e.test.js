@@ -1,6 +1,8 @@
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import path from "node:path";
+import fs from "node:fs/promises";
+import os from "node:os";
 import { once } from "node:events";
 import { fileURLToPath } from "node:url";
 
@@ -443,4 +445,131 @@ test("assistant settings expose spoiler protection without claiming a provider",
   );
   assert.deepEqual(errors, []);
   await context.close();
+});
+
+test("importer previews and saves a novel at tablet width", async () => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "bookroom-import-e2e-"));
+  await fs.mkdir(path.join(directory, "novels"), { recursive: true });
+  for (const name of ["import.html", "favicon.svg"]) {
+    await fs.cp(path.join(root, name), path.join(directory, name), { recursive: true });
+  }
+  await fs.cp(path.join(root, "assets"), path.join(directory, "assets"), { recursive: true });
+  await fs.copyFile(
+    path.join(root, "novels", "index.json"),
+    path.join(directory, "novels", "index.json")
+  );
+  await fs.cp(
+    path.join(root, "novels", "gilded-fall"),
+    path.join(directory, "novels", "gilded-fall"),
+    { recursive: true }
+  );
+
+  const config = loadConfig({ QUERY_EXPANSION: "false", LOG_REQUESTS: "false" });
+  const importServer = createServer({
+    rootDirectory: directory,
+    config,
+    providers: buildProviders(config),
+    libraryStore: createLibraryStore(directory, 0)
+  });
+  importServer.listen(0, "127.0.0.1");
+  await once(importServer, "listening");
+  const importBase = `http://127.0.0.1:${importServer.address().port}`;
+
+  let importPage;
+  try {
+    const { page, errors } = await newPage({ width: 820, height: 1180 });
+    importPage = page;
+    await page.goto(`${importBase}/import.html`, { waitUntil: "domcontentloaded" });
+    await page.waitForFunction(() =>
+      document.querySelector("#import-server-state")?.dataset.state === "ready"
+    );
+    await page.waitForFunction(() =>
+      !document.querySelector("#import-preview-button")?.disabled
+    );
+
+    await page.locator("#import-files").setInputFiles({
+      name: "importer-ui-book.md",
+      mimeType: "text/markdown",
+      buffer: Buffer.from(`---
+title: Importer UI Book
+author: UI Author
+---
+# Chapter 1: First Light
+
+The morning came through the shutters and found the table set for two.
+
+# Chapter 2: Second Light
+
+By noon the street was warm and the door stood open to the square.
+`)
+    });
+    assert.equal(await page.locator("#import-file-list li").count(), 1);
+    await noHorizontalOverflow(page);
+
+    await page.locator("#import-preview-button").click();
+    await page.locator("#import-preview").waitFor({ state: "visible" });
+    assert.equal(await page.locator("#preview-title").inputValue(), "Importer UI Book");
+    assert.equal(await page.locator("#preview-author").inputValue(), "UI Author");
+    assert.equal(await page.locator("#preview-chapters .preview-chapter").count(), 2);
+    assert.equal(await page.locator("#preview-chapters .preview-chapter").first().getAttribute("data-chapter-row"), "chapter-1");
+    assert.equal(
+      await page.locator("#preview-chapters .preview-chapter-title").first().inputValue(),
+      "First Light"
+    );
+    assert.equal(
+      await page.locator("#preview-chapters .preview-chapter-title").nth(1).inputValue(),
+      "Second Light"
+    );
+    await noHorizontalOverflow(page);
+
+    await page.locator("#import-save-button").click();
+    await page.locator("#import-success").waitFor({ state: "visible" });
+    assert.match(await page.locator("#success-summary").textContent(), /2 chapters saved/);
+    await noHorizontalOverflow(page);
+
+    const book = JSON.parse(
+      await fs.readFile(path.join(directory, "novels", "importer-ui-book", "book.json"), "utf8")
+    );
+    assert.equal(book.title, "Importer UI Book");
+    assert.equal(book.author, "UI Author");
+    assert.equal(book.chapters.length, 2);
+    const first = await fs.readFile(
+      path.join(directory, "novels", "importer-ui-book", book.chapters[0].file),
+      "utf8"
+    );
+    assert.match(first, /morning came through the shutters/);
+    const index = JSON.parse(
+      await fs.readFile(path.join(directory, "novels", "index.json"), "utf8")
+    );
+    assert.ok(index.novels.some(entry => entry.slug === "importer-ui-book"));
+    assert.deepEqual(errors, []);
+  } finally {
+    await importPage?.context().close().catch(() => {});
+    importServer.closeAllConnections?.();
+    await new Promise(resolve => importServer.close(resolve));
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("importer is disabled and honest when no writable server answers", async () => {
+  const { page, errors } = await newPage({ width: 820, height: 1180 });
+  await page.route("**/api/import/providers", route =>
+    route.fulfill({
+      status: 404,
+      contentType: "text/html",
+      body: "<!doctype html><title>Not found</title>"
+    })
+  );
+  await page.goto(`${base}/import.html`, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() =>
+    document.querySelector("#import-server-state")?.dataset.state === "offline"
+  );
+  assert.match(
+    await page.locator("#import-server-state").textContent(),
+    /No writable import server answered here/
+  );
+  assert.equal(await page.locator("#import-preview-button").isDisabled(), true);
+  assert.equal(await page.locator("#import-preview").isHidden(), true);
+  await noHorizontalOverflow(page);
+  assert.deepEqual(errors, []);
 });

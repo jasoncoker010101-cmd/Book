@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en" data-theme="system">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="Import EPUB, PDF, DOCX, TXT, Markdown, ZIP, public web pages and reading-app exports into the novel library.">
+  <title>Import — novel</title>
+  <script src="assets/theme-init.js"></script>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/styles.css">
+  <link rel="stylesheet" href="assets/importer.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header">
+    <div class="site-header-inner">
+      <a class="site-brand" href="./" aria-label="Novel library home">novel</a>
+      <div class="site-actions">
+        <a class="header-link" href="./">Library</a>
+        <button class="icon-button theme-toggle" type="button" data-theme-toggle
+          aria-label="Switch color theme" title="Color theme">
+          <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6z"></path>
+          </svg>
+          <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2.4M12 19.6V22M2 12h2.4M19.6 12H22M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M19.1 4.9l-1.7 1.7M6.6 17.4l-1.7 1.7"></path>
+          </svg>
+        </button>
+        <div class="assistant-slot" data-assistant-slot></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="import-page" id="main">
+    <header class="import-intro">
+      <p class="eyebrow">Importer</p>
+      <h1>Bring a book in.</h1>
+      <p class="import-lede">Preview every detected chapter before anything is saved. Imported text is kept as text and existing novel prose is never changed.</p>
+      <p class="import-server-state" id="import-server-state" data-state="loading" role="status">Checking the import server…</p>
+    </header>
+
+    <div class="import-error" id="import-error" role="alert" hidden></div>
+
+    <section class="import-shell" id="import-shell" aria-labelledby="import-source-heading">
+      <form class="import-form" id="import-form" novalidate>
+        <div class="import-form-head">
+          <h2 id="import-source-heading">Choose a source</h2>
+          <span>One preview, then save</span>
+        </div>
+
+        <div class="import-tabs" role="tablist" aria-label="Import source">
+          <button class="import-tab is-selected" type="button" role="tab" aria-selected="true"
+            aria-controls="panel-files" id="tab-files" data-source="files">Files</button>
+          <button class="import-tab" type="button" role="tab" aria-selected="false"
+            aria-controls="panel-web" id="tab-web" data-source="web">Web page</button>
+          <button class="import-tab" type="button" role="tab" aria-selected="false"
+            aria-controls="panel-export" id="tab-export" data-source="export">Reading app</button>
+        </div>
+
+        <div class="import-panel" id="panel-files" role="tabpanel" aria-labelledby="tab-files">
+          <label class="drop-zone" id="file-drop">
+            <input class="import-file-input" id="import-files" type="file" multiple
+              accept=".epub,.pdf,.docx,.txt,.text,.md,.markdown,.mdown,.zip,application/epub+zip,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown,application/zip">
+            <span class="drop-mark" aria-hidden="true">+</span>
+            <span class="drop-title">Drop book or chapter files</span>
+            <span class="drop-note">EPUB, PDF, DOCX, TXT, Markdown or a ZIP of chapters. Choose several chapter files to import them together.</span>
+            <span class="drop-action">Choose files</span>
+          </label>
+          <ul class="import-file-list" id="import-file-list" aria-live="polite"></ul>
+        </div>
+
+        <div class="import-panel" id="panel-web" role="tabpanel" aria-labelledby="tab-web" hidden>
+          <label class="import-field">
+            <span>Public page addresses</span>
+            <textarea id="import-urls" rows="5" spellcheck="false"
+              placeholder="https://example.com/story/chapter-1&#10;https://example.com/story/chapter-2"></textarea>
+          </label>
+          <p class="import-help">One address per line. When several addresses are supplied, each page becomes a chapter. Only public HTML or plain-text pages are supported; sign-in, paywalls, DRM and JavaScript-only pages are not bypassed.</p>
+        </div>
+
+        <div class="import-panel" id="panel-export" role="tabpanel" aria-labelledby="tab-export" hidden>
+          <label class="drop-zone drop-zone-compact" id="export-drop">
+            <input class="import-file-input" id="import-export-files" type="file" multiple
+              accept=".json,.csv,application/json,text/csv">
+            <span class="drop-mark" aria-hidden="true">+</span>
+            <span class="drop-title">Choose a reading-app export</span>
+            <span class="drop-note">JSON or CSV with chapter text. No reading-app account is connected; use the export your app provides.</span>
+            <span class="drop-action">Choose export</span>
+          </label>
+          <ul class="import-file-list" id="import-export-list" aria-live="polite"></ul>
+          <p class="import-help">Official reading-app API connections require a provider-specific authorized integration and server credentials. None are configured here, so direct app accounts stay unavailable.</p>
+        </div>
+
+        <div class="import-options">
+          <label class="import-field">
+            <span>Add to</span>
+            <select id="import-target">
+              <option value="">New novel</option>
+            </select>
+          </label>
+          <details class="import-token">
+            <summary>Server access</summary>
+            <label class="import-field">
+              <span>Import token</span>
+              <input id="import-token" type="password" autocomplete="off" spellcheck="false"
+                placeholder="IMPORT_TOKEN">
+            </label>
+            <p class="import-help">Needed when the import server sets <code>IMPORT_TOKEN</code>. It is kept for this browser tab only, never in a novel file or committed code.</p>
+          </details>
+        </div>
+
+        <div class="import-submit-row">
+          <button class="button button-primary" id="import-preview-button" type="submit" disabled>
+            <span>Preview import</span>
+            <span class="button-meta">Nothing saved yet</span>
+          </button>
+          <p class="import-status" id="import-status" aria-live="polite"></p>
+        </div>
+      </form>
+    </section>
+
+    <section class="import-preview" id="import-preview" aria-labelledby="preview-heading" hidden>
+      <div class="import-form-head import-preview-head">
+        <div>
+          <p class="eyebrow">Preview</p>
+          <h2 id="preview-heading">Check the chapters</h2>
+        </div>
+        <button class="button button-quiet" id="preview-back" type="button">Back to source</button>
+      </div>
+
+      <p class="import-preview-note" id="preview-target-note" hidden></p>
+
+      <div class="preview-book" id="preview-book">
+        <label class="import-field">
+          <span>Book title</span>
+          <input id="preview-title" type="text" maxlength="240">
+        </label>
+        <label class="import-field">
+          <span>Author</span>
+          <input id="preview-author" type="text" maxlength="200" placeholder="Not detected">
+        </label>
+        <label class="import-field">
+          <span>Library slug</span>
+          <input id="preview-slug" type="text" maxlength="64" spellcheck="false">
+        </label>
+        <label class="import-field">
+          <span>Genre</span>
+          <input id="preview-genre" type="text" maxlength="80" placeholder="Optional">
+        </label>
+        <label class="import-field import-field-wide">
+          <span>Description</span>
+          <textarea id="preview-description" rows="2" maxlength="1000" placeholder="Optional"></textarea>
+        </label>
+      </div>
+
+      <div class="preview-summary" id="preview-summary" aria-live="polite"></div>
+      <ul class="preview-warnings" id="preview-warnings"></ul>
+
+      <div class="preview-chapters-head">
+        <div>
+          <h3>Detected chapters</h3>
+          <p>Chapter number controls the saved order.</p>
+        </div>
+        <div class="preview-bulk">
+          <button type="button" class="text-button" id="select-all-chapters">Select all</button>
+          <button type="button" class="text-button" id="select-no-chapters">Select none</button>
+        </div>
+      </div>
+
+      <ol class="preview-chapter-list" id="preview-chapters"></ol>
+
+      <div class="preview-actions">
+        <button class="button button-primary" id="import-save-button" type="button">
+          <span>Save to library</span>
+          <span class="button-meta" id="save-count">0 chapters</span>
+        </button>
+        <p class="import-status" id="save-status" aria-live="polite"></p>
+      </div>
+    </section>
+
+    <section class="import-success" id="import-success" aria-labelledby="success-heading" hidden>
+      <p class="eyebrow">Saved</p>
+      <h2 id="success-heading">The novel is in the library.</h2>
+      <p id="success-summary"></p>
+      <div class="success-actions">
+        <a class="button button-primary" id="success-book-link" href="./">Open book</a>
+        <a class="button button-quiet" id="success-read-link" href="./">Start reading</a>
+        <a class="button button-quiet" id="success-library-link" href="./">Library</a>
+        <button class="button button-quiet" id="import-another" type="button">Import another</button>
+      </div>
+      <p class="import-help" id="success-location-note" hidden></p>
+    </section>
+  </main>
+
+  <script src="assets/config.js"></script>
+  <script type="module" src="assets/site.js"></script>
+  <script type="module" src="assets/importer.js"></script>
+</body>
+</html>

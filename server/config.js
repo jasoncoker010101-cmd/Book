@@ -104,6 +104,18 @@ export function loadConfig(env = process.env) {
     maxMessageLength: integer(env.MAX_MESSAGE_LENGTH, 2000, 100, 4000),
     maxMessages: integer(env.MAX_MESSAGES, 12, 2, 30),
     maxBodyBytes: integer(env.MAX_BODY_BYTES, 100_000, 10_000, 500_000),
+    maxImportBytes: integer(env.MAX_IMPORT_BYTES, 50 * 1024 * 1024, 1024 * 1024, 200 * 1024 * 1024),
+    maxImportFiles: integer(env.MAX_IMPORT_FILES, 250, 1, 2000),
+    maxImportChapters: integer(env.MAX_IMPORT_CHAPTERS, 2000, 1, 10000),
+    maxImportDecompressedBytes: integer(
+      env.MAX_IMPORT_DECOMPRESSED_BYTES,
+      160 * 1024 * 1024,
+      1024 * 1024,
+      1024 * 1024 * 1024
+    ),
+    importPreviewTtlMs: integer(env.IMPORT_PREVIEW_TTL_MS, 30 * 60 * 1000, 60_000, 24 * 60 * 60 * 1000),
+    importToken: String(env.IMPORT_TOKEN ?? "").trim(),
+    importAllowLocal: boolean(env.IMPORT_ALLOW_LOCAL, true),
     rateLimitWindowMs: integer(env.RATE_LIMIT_WINDOW_MS, 600_000, 10_000, 3_600_000),
     rateLimitRequests: integer(env.RATE_LIMIT_REQUESTS, 20, 1, 1000),
     dailyChatLimit: integer(env.DAILY_CHAT_LIMIT, 500, 0, 100_000),

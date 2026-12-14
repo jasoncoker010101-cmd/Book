@@ -12,6 +12,8 @@ import {
   httpStatusForProviderError,
   publicProviderMessage
 } from "./providers/errors.js";
+import { ImportError } from "./importers/detect.js";
+import { createImporterService } from "./importers/service.js";
 
 const VERSION = "2.0.0";
 
@@ -32,7 +34,13 @@ const MIME_TYPES = new Map([
   [".ico", "image/x-icon"]
 ]);
 
-const PUBLIC_ROOT_FILES = new Set(["/index.html", "/book.html", "/reader.html", "/favicon.svg"]);
+const PUBLIC_ROOT_FILES = new Set([
+  "/index.html",
+  "/book.html",
+  "/reader.html",
+  "/import.html",
+  "/favicon.svg"
+]);
 const PUBLIC_PREFIXES = ["/assets/", "/shared/", "/novels/"];
 const STATIC_EXTENSIONS = new Set(MIME_TYPES.keys());
 
@@ -82,6 +90,15 @@ export function createLibraryStore(rootDirectory, ttlMs) {
       }
       return value;
     },
+    async reload() {
+      if (loading) await loading;
+      return load();
+    },
+    invalidate() {
+      value = null;
+      error = null;
+      loadedAt = 0;
+    },
     state() {
       return {
         loaded: Boolean(value),
@@ -111,7 +128,7 @@ function setCORS(headers, origin, config, request) {
   if (!origin || !originAllowed(origin, request, config)) return;
   headers["access-control-allow-origin"] = origin;
   headers["access-control-allow-methods"] = "GET,POST,OPTIONS";
-  headers["access-control-allow-headers"] = "content-type";
+  headers["access-control-allow-headers"] = "content-type, x-import-token";
   headers["access-control-max-age"] = "600";
   headers.vary = "Origin";
 }
@@ -136,7 +153,7 @@ function sendJSON(response, status, body, extraHeaders = {}) {
   response.end(payload);
 }
 
-async function readJSONBody(request, maxBytes) {
+async function readRawBody(request, maxBytes) {
   const chunks = [];
   let size = 0;
 
@@ -147,15 +164,73 @@ async function readJSONBody(request, maxBytes) {
     }
     chunks.push(chunk);
   }
+  return Buffer.concat(chunks);
+}
 
-  if (!size) {
+async function readJSONBody(request, maxBytes) {
+  const raw = await readRawBody(request, maxBytes);
+  if (!raw.length) {
     throw new HTTPError(400, "invalid_json", "A JSON body is required.");
   }
 
   try {
-    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    return JSON.parse(raw.toString("utf8"));
   } catch {
     throw new HTTPError(400, "invalid_json", "The request body is not valid JSON.");
+  }
+}
+
+async function readMultipart(request, maxBytes, maxFiles) {
+  const contentType = String(request.headers["content-type"] || "");
+  if (!/^multipart\/form-data\b/i.test(contentType)) {
+    throw new HTTPError(415, "unsupported_media_type", "Use multipart form data for file uploads.");
+  }
+  const raw = await readRawBody(request, maxBytes);
+  if (!raw.length) {
+    throw new HTTPError(400, "empty_upload", "Choose at least one file to import.");
+  }
+
+  let form;
+  try {
+    form = await new Response(raw, {
+      headers: { "content-type": contentType }
+    }).formData();
+  } catch {
+    throw new HTTPError(400, "bad_multipart", "The uploaded form could not be read.");
+  }
+
+  const fields = {};
+  const files = [];
+  for (const [name, value] of form.entries()) {
+    if (typeof value === "string") {
+      fields[name] = value;
+      continue;
+    }
+    if (name !== "files" && name !== "file") continue;
+    if (files.length >= maxFiles) {
+      throw new HTTPError(413, "too_many_files", `The file limit is ${maxFiles}.`);
+    }
+    files.push({
+      name: value.name || "upload",
+      type: value.type || "application/octet-stream",
+      buffer: Buffer.from(await value.arrayBuffer())
+    });
+  }
+  return { fields, files };
+}
+
+async function importAction(action) {
+  try {
+    return await action();
+  } catch (error) {
+    if (error instanceof ImportError || error?.name === "ImportError") {
+      throw new HTTPError(
+        error.status || 400,
+        error.code || "import_error",
+        error.message || "That import could not be completed."
+      );
+    }
+    throw error;
   }
 }
 
@@ -494,9 +569,18 @@ export function createRequestHandler({
   config,
   providers,
   libraryStore,
+  importFetch = globalThis.fetch,
+  importAllowPrivateHosts = false,
   log = console
 }) {
   const handleAssistant = assistantRoute({ config, providers, libraryStore });
+  const importer = createImporterService({
+    rootDirectory,
+    libraryStore,
+    config,
+    fetchImpl: importFetch,
+    allowPrivateHosts: importAllowPrivateHosts
+  });
 
   return async function handler(request, response) {
     const requestId = crypto.randomUUID();
@@ -552,6 +636,81 @@ export function createRequestHandler({
         return;
       }
 
+      if (url.pathname === "/api/import/providers") {
+        if (request.method !== "GET") {
+          throw new HTTPError(405, "method_not_allowed", "Use GET for this endpoint.");
+        }
+        sendJSON(response, 200, importer.describe(), headers);
+        return;
+      }
+
+      if (url.pathname === "/api/import/library") {
+        if (request.method !== "GET") {
+          throw new HTTPError(405, "method_not_allowed", "Use GET for this endpoint.");
+        }
+        importer.assertAuthorized(request);
+        const result = await importAction(() => importer.listLibrary());
+        sendJSON(response, 200, result, headers);
+        return;
+      }
+
+      if (url.pathname === "/api/import/preview") {
+        if (request.method !== "POST") {
+          throw new HTTPError(405, "method_not_allowed", "Use POST for this endpoint.");
+        }
+        importer.assertAuthorized(request);
+        const contentType = String(request.headers["content-type"] || "").toLowerCase();
+        if (contentType.includes("multipart/form-data")) {
+          const { fields, files } = await readMultipart(
+            request,
+            config.maxImportBytes || 50 * 1024 * 1024,
+            config.maxImportFiles || 250
+          );
+          const result = await importAction(() => importer.previewUploads({
+            files,
+            sourceType: fields.sourceType || "files",
+            targetSlug: fields.targetSlug || ""
+          }));
+          sendJSON(response, 200, result, headers);
+          return;
+        }
+        if (contentType.includes("application/json")) {
+          const body = await readJSONBody(
+            request,
+            config.maxImportBytes || 50 * 1024 * 1024
+          );
+          if (body.sourceType !== "web") {
+            throw new HTTPError(400, "bad_source", "Web address previews must use sourceType web.");
+          }
+          const result = await importAction(() => importer.previewWeb({
+            urls: body.urls,
+            targetSlug: body.targetSlug || "",
+            providerId: body.providerId || "public-web"
+          }));
+          sendJSON(response, 200, result, headers);
+          return;
+        }
+        throw new HTTPError(
+          415,
+          "unsupported_media_type",
+          "Send files as multipart form data or web addresses as JSON."
+        );
+      }
+
+      if (url.pathname === "/api/import/save") {
+        if (request.method !== "POST") {
+          throw new HTTPError(405, "method_not_allowed", "Use POST for this endpoint.");
+        }
+        importer.assertAuthorized(request);
+        const body = await readJSONBody(
+          request,
+          config.maxImportBytes || 50 * 1024 * 1024
+        );
+        const result = await importAction(() => importer.save(body));
+        sendJSON(response, 200, result, headers);
+        return;
+      }
+
       if (url.pathname === "/api/assistant") {
         if (request.method !== "POST") {
           throw new HTTPError(405, "method_not_allowed", "Use POST for this endpoint.");
@@ -569,17 +728,24 @@ export function createRequestHandler({
 
       await serveStatic(request, response, rootDirectory);
     } catch (error) {
+      const isImportError = error instanceof ImportError || error?.name === "ImportError";
       const status = error instanceof HTTPError
         ? error.status
-        : (error?.name === "ProviderError" ? httpStatusForProviderError(error) : 500);
+        : (isImportError
+          ? error.status || 400
+          : (error?.name === "ProviderError" ? httpStatusForProviderError(error) : 500));
       const code = error instanceof HTTPError
         ? error.code
-        : (error?.name === "ProviderError" ? error.code : "internal_error");
+        : (isImportError
+          ? error.code || "import_error"
+          : (error?.name === "ProviderError" ? error.code : "internal_error"));
       const message = error instanceof HTTPError
         ? error.message
-        : (error?.name === "ProviderError"
-          ? publicProviderMessage(error)
-          : "The assistant could not complete that request.");
+        : (isImportError
+          ? error.message
+          : (error?.name === "ProviderError"
+            ? publicProviderMessage(error)
+            : "The assistant could not complete that request."));
       const extra = error instanceof HTTPError ? error.headers : {};
 
       if (!response.headersSent) {

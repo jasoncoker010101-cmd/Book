@@ -6,7 +6,7 @@
   "description": "A monochrome novel reading platform with a grounded, multi-provider book assistant.",
   "scripts": {
     "start": "node server/index.js",
-    "test": "node --test test/unit.test.js test/api.test.js",
+    "test": "node --test test/unit.test.js test/api.test.js test/import.test.js",
     "test:e2e": "node test/e2e.test.js"
   },
   "engines": {
@@ -14,5 +14,9 @@
   },
   "devDependencies": {
     "playwright": "^1.55.0"
+  },
+  "dependencies": {
+    "jszip": "^3.10.2",
+    "pdfjs-dist": "^4.10.38"
   }
 }
