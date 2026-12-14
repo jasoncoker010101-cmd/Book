@@ -1,0 +1,17 @@
+{
+  "title": "Gilded Fall",
+  "description": "A boy falls from the sky carrying the last light of the gods. But something is still hunting him.",
+  "genre": "Fantasy",
+  "chapters": [
+    {
+      "number": 1,
+      "title": "What's Beyond the Sky?",
+      "file": "chapters/whats-beyond-the-sky.md"
+    },
+    {
+      "number": 2,
+      "title": "falling",
+      "file": "chapters/falling.md"
+    }
+  ]
+}
