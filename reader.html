@@ -3,34 +3,55 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f6f3ec">
-  <title>Gilded Fall — Bookroom</title>
+  <meta name="theme-color" content="#ffffff">
+  <title>Gilded Fall</title>
   <link rel="stylesheet" href="assets/styles.css">
   <script src="assets/app.js" defer></script>
 </head>
 <body class="reader-body">
-  <header class="topbar reader-topbar">
-    <a class="brand" href="./"><span class="brand-mark">b.</span><span>bookroom</span></a>
-    <a class="back-link" href="./">← <span>Library</span></a>
-    <div class="reader-actions"><button class="icon-button" id="settings-toggle" aria-label="Reading settings" title="Reading settings">Aa</button><button class="icon-button sparkle-button" id="assistant-toggle" aria-label="Search this book" title="Search this book">✳</button><button class="icon-button" id="theme-toggle" aria-label="Toggle color theme" title="Toggle theme">☾</button></div>
+  <header class="reader-topbar">
+    <a class="reader-brand" href="./">Gilded Fall</a>
+    <a class="back-link" href="./">Chapters</a>
+    <div class="reader-actions">
+      <button class="icon-button" id="settings-toggle" aria-label="Reading settings" title="Reading settings">Aa</button>
+      <button class="icon-button" id="assistant-toggle" aria-label="Search this book" title="Search this book">✳</button>
+      <button class="icon-button" id="theme-toggle" aria-label="Toggle color theme" title="Toggle theme">◐</button>
+    </div>
   </header>
-  <main class="reader-shell">
-    <aside class="chapter-sidebar">
-      <a href="./" class="small-back">← Back to library</a>
-      <p class="eyebrow">NOW READING</p><h1>Gilded Fall</h1><p class="sidebar-subtitle">A novel</p>
-      <div class="sidebar-divider"></div>
-      <p class="chapter-label">CONTENTS <span id="chapter-total">02</span></p>
-      <nav id="chapter-list" class="chapter-list" aria-label="Chapters"></nav>
-      <div class="sidebar-progress"><span>YOUR PROGRESS</span><strong id="sidebar-progress">0%</strong><div class="book-progress"><span id="sidebar-progress-fill"></span></div></div>
-    </aside>
-    <section class="reading-area">
-      <div class="reading-topline"><span id="chapter-number">CHAPTER 01</span><span class="reading-dot">·</span><span>GILDED FALL</span></div>
-      <article class="chapter-content" id="chapter-content"><p class="loading">Opening your book…</p></article>
-      <nav class="chapter-navigation" aria-label="Chapter navigation"><button id="previous-chapter" class="chapter-nav-button" disabled><span>← PREVIOUS</span><strong>Previous chapter</strong></button><button id="next-chapter" class="chapter-nav-button next" disabled><span>NEXT →</span><strong>Next chapter</strong></button></nav>
-      <div class="reader-footer-note">END OF CHAPTER <span>✳</span></div>
-    </section>
+  <main class="reading-area">
+    <div class="reading-topline" id="chapter-number">CHAPTER 1</div>
+    <article class="chapter-content" id="chapter-content">
+      <p class="loading">Opening chapter…</p>
+    </article>
+    <nav class="chapter-navigation" aria-label="Chapter navigation">
+      <button id="previous-chapter" class="chapter-nav-button" disabled>Previous chapter</button>
+      <button id="next-chapter" class="chapter-nav-button" disabled>Next chapter</button>
+    </nav>
   </main>
-  <div class="settings-popover" id="settings-popover" hidden><div class="popover-heading">Reading settings <button class="plain-close" data-close="settings">×</button></div><label for="font-size">Text size <output id="font-size-value">19px</output></label><input id="font-size" type="range" min="16" max="25" value="19"><label for="line-height">Line spacing</label><select id="line-height"><option value="1.7">Comfortable</option><option value="1.9">Relaxed</option><option value="1.5">Compact</option></select></div>
-  <section class="assistant-panel" id="assistant-panel" hidden aria-label="Book search assistant"><div class="assistant-head"><div><span class="assistant-sparkle">✳</span><strong>Book assistant</strong></div><button class="plain-close" data-close="assistant">×</button></div><p class="assistant-prompt">What may I help you with?</p><p class="assistant-hint">Search across the chapters of Gilded Fall. Try a character, place, or phrase.</p><form id="search-form"><input id="book-search" type="search" placeholder="Search this book…" autocomplete="off"><button type="submit" aria-label="Search">→</button></form><div id="search-results" class="search-results" aria-live="polite"></div><p class="assistant-footnote">This first version searches the saved text. AI answers and model selection will be added with a secure backend.</p></section>
+  <div class="settings-popover" id="settings-popover" hidden>
+    <div class="popover-heading">Reading settings <button class="plain-close" data-close="settings">×</button></div>
+    <label for="font-size">Text size <output id="font-size-value">19px</output></label>
+    <input id="font-size" type="range" min="16" max="25" value="19">
+    <label for="line-height">Line spacing</label>
+    <select id="line-height">
+      <option value="1.7">Comfortable</option>
+      <option value="1.9">Relaxed</option>
+      <option value="1.5">Compact</option>
+    </select>
+  </div>
+  <section class="assistant-panel" id="assistant-panel" hidden aria-label="Book search assistant">
+    <div class="assistant-head">
+      <strong>Book assistant</strong>
+      <button class="plain-close" data-close="assistant">×</button>
+    </div>
+    <p class="assistant-prompt">What may I help you with?</p>
+    <p class="assistant-hint">Search across the chapters of Gilded Fall.</p>
+    <form id="search-form">
+      <input id="book-search" type="search" placeholder="Search this book…" autocomplete="off">
+      <button type="submit" aria-label="Search">→</button>
+    </form>
+    <div id="search-results" class="search-results" aria-live="polite"></div>
+    <p class="assistant-footnote">This version searches the saved chapter text. AI answers and model selection are not connected yet.</p>
+  </section>
 </body>
 </html>
