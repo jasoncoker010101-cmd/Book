@@ -34,13 +34,59 @@
 
   <main class="library-page" id="main">
     <header class="library-intro">
-      <p class="eyebrow">Library</p>
-      <h1>Stories, kept simple.</h1>
-      <p class="library-summary" id="library-summary">Loading books…</p>
+      <div class="library-intro-copy">
+        <p class="eyebrow">Your library</p>
+        <h1>Stories, kept simple.</h1>
+        <p class="library-summary" id="library-summary">Loading books…</p>
+      </div>
+      <dl class="library-stats" id="library-stats" hidden>
+        <div>
+          <dt>Reading time</dt>
+          <dd data-stat="time">0 min</dd>
+        </div>
+        <div>
+          <dt>Chapters finished</dt>
+          <dd data-stat="chapters">0</dd>
+        </div>
+        <div>
+          <dt>Day streak</dt>
+          <dd data-stat="streak">0</dd>
+        </div>
+      </dl>
     </header>
 
-    <section class="library-list" id="library-list" aria-label="Novels">
-      <p class="loading-note">Loading books…</p>
+    <section class="continue-section" id="continue-section" aria-labelledby="continue-heading" hidden>
+      <div class="section-heading section-heading-plain">
+        <h2 id="continue-heading">Continue reading</h2>
+        <span>Where you left off</span>
+      </div>
+      <div class="continue-list" id="continue-list"></div>
+    </section>
+
+    <section class="library-collection" aria-labelledby="library-heading">
+      <div class="collection-bar">
+        <div class="section-heading section-heading-plain">
+          <h2 id="library-heading">Library</h2>
+          <span id="library-count"></span>
+        </div>
+        <div class="filter-bar" role="group" aria-label="Filter library">
+          <button type="button" class="filter-button is-selected" data-library-filter="all" aria-pressed="true">All</button>
+          <button type="button" class="filter-button" data-library-filter="reading" aria-pressed="false">Reading</button>
+          <button type="button" class="filter-button" data-library-filter="favorites" aria-pressed="false">Favorites</button>
+        </div>
+      </div>
+
+      <div class="library-list" id="library-list" aria-label="Novels">
+        <p class="loading-note">Loading books…</p>
+      </div>
+    </section>
+
+    <section class="activity-section" id="activity-section" aria-labelledby="activity-heading" hidden>
+      <div class="section-heading section-heading-plain">
+        <h2 id="activity-heading">Recent reading</h2>
+        <span>History on this device</span>
+      </div>
+      <ol class="activity-list" id="activity-list"></ol>
     </section>
 
     <noscript>

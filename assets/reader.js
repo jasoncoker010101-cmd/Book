@@ -16,6 +16,8 @@ import {
 } from "./progress.js";
 import { escapeHTML, formatPercent } from "./render.js";
 import { setReaderContext } from "./context.js";
+import { addReadingTime, beginReadingSession, recordHistory } from "./platform-state.js";
+import { initReaderTools } from "./reader-tools.js";
 
 const SETTINGS_KEY = "bookroom.reader.settings.v1";
 const LINE_HEIGHTS = new Set([1.5, 1.75, 2, 2.25]);
@@ -66,7 +68,8 @@ const state = {
   suppressScroll: false,
   saveTimer: null,
   lastPosition: null,
-  failed: null
+  failed: null,
+  sessionRecorded: false
 };
 
 function readSettings() {
@@ -184,11 +187,13 @@ function renderChapterList() {
 
 function renderChapter(parsed) {
   const fragment = document.createDocumentFragment();
+  let stagger = 0;
 
   for (const block of parsed.blocks) {
     if (block.type === "paragraph") {
       const paragraph = document.createElement("p");
       paragraph.dataset.paragraph = String(block.paragraphIndex);
+      paragraph.style.setProperty("--line-i", String(Math.min(stagger++, 8)));
       paragraph.textContent = block.text;
       fragment.append(paragraph);
       continue;
@@ -197,6 +202,7 @@ function renderChapter(parsed) {
     if (block.type === "scene-break") {
       const breakNode = document.createElement("div");
       breakNode.className = "scene-break";
+      breakNode.style.setProperty("--line-i", String(Math.min(stagger++, 8)));
       breakNode.setAttribute("aria-hidden", "true");
       breakNode.textContent = block.marker;
       fragment.append(breakNode);
@@ -205,6 +211,7 @@ function renderChapter(parsed) {
 
     if (block.type === "heading") {
       const heading = document.createElement(`h${Math.min(4, Math.max(2, block.level))}`);
+      heading.style.setProperty("--line-i", String(Math.min(stagger++, 8)));
       heading.textContent = block.text;
       fragment.append(heading);
     }
@@ -422,6 +429,24 @@ async function openChapter(index, options = {}) {
     updateProgressUI();
     setReaderContext({ paragraphIndex: anchor });
     persistPosition(currentFraction(), anchor);
+    recordHistory({
+      slug: state.book.slug,
+      chapterNumber: chapter.number,
+      chapterTitle: title
+    });
+    if (!state.sessionRecorded) {
+      state.sessionRecorded = true;
+      beginReadingSession(state.book.slug);
+    }
+    window.dispatchEvent(new CustomEvent("bookroom:chapterchange", {
+      detail: {
+        book: state.book,
+        chapters: state.chapters,
+        chapter,
+        title,
+        chapterIndex: index
+      }
+    }));
     prefetchAround(index);
   } catch (error) {
     if (token !== state.loadToken) return;
@@ -624,6 +649,11 @@ function bindUI() {
 
   window.addEventListener("scroll", onScroll, { passive: true });
   window.addEventListener("resize", onScroll);
+  window.setInterval(() => {
+    if (document.visibilityState === "visible" && state.currentChapter && state.book) {
+      addReadingTime(state.book.slug, 15);
+    }
+  }, 15000);
   window.addEventListener("pagehide", () => {
     if (state.currentChapter) {
       persistPosition(currentFraction(), visibleAnchor());
@@ -634,6 +664,29 @@ function bindUI() {
   });
 
   window.BookroomReader = {
+    getState() {
+      return {
+        book: state.book,
+        chapters: state.chapters,
+        currentChapter: state.currentChapter,
+        currentIndex: state.currentIndex
+      };
+    },
+    getReadingPosition() {
+      if (!state.currentChapter) return null;
+      return {
+        chapterNumber: state.currentChapter.number,
+        chapterTitle:
+          elements.title?.textContent ||
+          state.currentChapter.title ||
+          `Chapter ${state.currentChapter.number}`,
+        paragraphIndex: visibleAnchor(),
+        fraction: currentFraction()
+      };
+    },
+    notify(message) {
+      showToast(message);
+    },
     jumpToCitation(citation) {
       if (!state.book || !citation || citation.novel !== state.book.slug) return false;
       if (!Number.isInteger(citation.chapterNumber) || !Number.isInteger(citation.paragraphIndex)) {
@@ -661,4 +714,5 @@ function bindUI() {
 
 applySettings();
 bindUI();
+initReaderTools();
 loadBook();

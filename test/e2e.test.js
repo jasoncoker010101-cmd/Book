@@ -259,7 +259,7 @@ test("assistant opens with the required greeting and reports missing infrastruct
   await context.close();
 });
 
-test("mobile layout keeps the reader and compact assistant inside the viewport", async () => {
+test("phone and tablet layouts keep pages and the assistant inside the viewport", async () => {
   const { page, errors } = await newPage({ width: 390, height: 844 });
 
   await page.goto(`${base}/`);
@@ -282,6 +282,27 @@ test("mobile layout keeps the reader and compact assistant inside the viewport",
   assert.ok(await page.locator("#assistant-input").isVisible());
   await noHorizontalOverflow(page);
 
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.waitForTimeout(250);
+  await noHorizontalOverflow(page);
+  const tabletBox = await page.locator("#assistant-panel").boundingBox();
+  assert.ok(tabletBox);
+  assert.ok(tabletBox.x >= -1 && tabletBox.x + tabletBox.width <= 769, "tablet assistant should fit the viewport width");
+  assert.ok(tabletBox.y >= 0 && tabletBox.y + tabletBox.height <= 1025, "tablet assistant should fit the viewport height");
+  assert.ok(tabletBox.height < 1024, "tablet assistant should stay a compact sheet");
+
+  await page.locator("#assistant-close").click();
+  await page.waitForFunction(() => {
+    const node = document.querySelector("#assistant-panel");
+    return node?.getAttribute("aria-hidden") === "true" && !node.classList.contains("is-open");
+  });
+  await page.goto(`${base}/`);
+  await page.waitForSelector(".book-card");
+  await noHorizontalOverflow(page);
+  await page.goto(`${base}/book.html?novel=gilded-fall`);
+  await page.waitForSelector("#book-title");
+  await noHorizontalOverflow(page);
+
   assert.deepEqual(errors, []);
   await context.close();
 });
@@ -298,6 +319,128 @@ test("missing chapters show a recoverable error instead of an empty reader", asy
   assert.ok(await page.locator("#chapter-error-retry").isVisible());
   assert.ok(await page.locator("#chapter-error-back").isVisible());
 
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test("library favorites, reader search, saved passages, notes, bookmarks, and stats persist", async () => {
+  const { page, errors } = await newPage();
+  const reader = `${base}/reader.html?novel=gilded-fall&chapter=1`;
+
+  await page.goto(`${base}/book.html?novel=gilded-fall`);
+  await page.waitForSelector("[data-detail-favorite]");
+  await page.locator("[data-detail-favorite]").click();
+  await page.waitForFunction(() =>
+    document.querySelector("[data-detail-favorite]")?.getAttribute("aria-pressed") === "true"
+  );
+
+  await page.goto(`${base}/`);
+  await page.waitForSelector(".book-card");
+  await page.locator('[data-library-filter="favorites"]').click();
+  assert.equal(await page.locator(".book-card").count(), 1);
+  assert.ok(await page.locator(".book-card .favorite-button.is-favorite").count());
+  await page.locator('[data-library-filter="all"]').click();
+
+  await page.goto(reader);
+  await page.locator("#chapter-article").waitFor({ state: "visible" });
+
+  await page.evaluate(() => {
+    const paragraph = document.querySelector('[data-paragraph="0"]');
+    const range = document.createRange();
+    range.selectNodeContents(paragraph);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    document.dispatchEvent(new Event("selectionchange"));
+  });
+  await page.locator("#selection-toolbar").waitFor({ state: "visible" });
+  await page.locator("#save-selection").click();
+  await page.waitForSelector("#chapter-content mark.saved-passage");
+
+  await page.locator("#notebook-toggle").click();
+  await page.locator("#notebook-dialog").waitFor({ state: "visible" });
+  await page.locator("#chapter-note").fill("A private note about this chapter.");
+  await page.locator('[data-notebook-tab="saved"]').click();
+  assert.equal(await page.locator("#saved-list .saved-item").count(), 1);
+  assert.match(await page.locator("#saved-list .saved-text").textContent(), /Jay laid on the rooftop/);
+
+  await page.locator("#bookmark-current").click();
+  await page.locator('[data-notebook-tab="bookmarks"]').click();
+  assert.equal(await page.locator("#bookmark-list .bookmark-item").count(), 1);
+
+  await page.locator('[data-notebook-tab="characters"]').click();
+  await page.locator("#character-name").fill("Jay");
+  await page.locator("#character-note").fill("Reader note, not a canon profile.");
+  await page.locator("#character-form button[type=submit]").click();
+  assert.equal(await page.locator("#character-list .character-item").count(), 1);
+  await page.locator("#notebook-dialog [data-tool-close]").click();
+
+  await page.reload();
+  await page.locator("#chapter-article").waitFor({ state: "visible" });
+  await page.waitForSelector("#chapter-content mark.saved-passage");
+  await page.locator("#notebook-toggle").click();
+  await page.locator('[data-notebook-tab="notes"]').click();
+  assert.equal(await page.locator("#chapter-note").inputValue(), "A private note about this chapter.");
+  await page.locator('[data-notebook-tab="bookmarks"]').click();
+  assert.equal(await page.locator("#bookmark-list .bookmark-item").count(), 1);
+  await page.locator('[data-notebook-tab="characters"]').click();
+  assert.equal(await page.locator("#character-list .character-item").count(), 1);
+  await page.locator("#notebook-dialog [data-tool-close]").click();
+
+  await page.locator("#search-toggle").click();
+  await page.locator("#search-dialog").waitFor({ state: "visible" });
+  await page.locator("#novel-search").fill("rooftop");
+  await page.waitForFunction(() =>
+    document.querySelectorAll("#search-results .search-result").length > 0
+  );
+  assert.match(await page.locator("#search-status").textContent(), /match/);
+  assert.ok(await page.locator("#search-clear").isVisible());
+  await page.locator("#search-clear").click();
+  assert.equal(await page.locator("#novel-search").inputValue(), "");
+  const resultChapter = await page.locator("#search-results .search-result").first()
+    .getAttribute("data-jump-chapter");
+  assert.ok(Number(resultChapter) >= 1);
+
+  await page.locator("#search-dialog [data-tool-close]").click();
+  await page.locator("#search-toggle").click();
+  await page.locator("#novel-search").fill("zzzznotaword");
+  await page.waitForFunction(() =>
+    /No matches/.test(document.querySelector("#search-status")?.textContent || "")
+  );
+  assert.equal(await page.locator("#search-results .search-result").count(), 0);
+  await page.locator("#search-dialog [data-tool-close]").click();
+
+  await page.goto(`${base}/`);
+  await page.waitForSelector(".book-card");
+  await page.waitForFunction(() => {
+    const stats = document.querySelector("#library-stats");
+    return stats && !stats.hidden;
+  });
+  assert.ok(await page.locator("#activity-list .activity-row").count());
+
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
+test("assistant settings expose spoiler protection without claiming a provider", async () => {
+  const { page, errors } = await newPage();
+  await page.goto(`${base}/reader.html?novel=gilded-fall&chapter=1`);
+  await page.locator("#chapter-article").waitFor({ state: "visible" });
+  await page.locator("#assistant-toggle").click();
+  await page.waitForSelector("#assistant-panel.is-open");
+  await page.locator("#assistant-settings-toggle").click();
+  const spoiler = page.locator("#assistant-spoiler");
+  assert.ok(await spoiler.isVisible());
+  assert.equal(await spoiler.isChecked(), true);
+  assert.match(await page.locator("#assistant-system-note").textContent(), /No AI provider/);
+  await page.waitForTimeout(300);
+  const panelBox = await page.locator("#assistant-panel").boundingBox();
+  const readingBox = await page.locator(".reading-area").boundingBox();
+  assert.ok(panelBox && readingBox);
+  assert.ok(
+    readingBox.x + readingBox.width <= panelBox.x + 1,
+    "desktop assistant should not cover the reading column"
+  );
   assert.deepEqual(errors, []);
   await context.close();
 });

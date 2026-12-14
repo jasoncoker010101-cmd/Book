@@ -7,6 +7,7 @@
 | Library, book page, reader | Yes | Yes |
 | Chapter files and static assets | Yes | Yes |
 | Reading progress and display settings | Browser local storage | Browser local storage |
+| Favorites, history, notes, passages, bookmarks, reading time | Browser local storage | Browser local storage |
 | Provider keys | Never | Private environment only |
 | `/api/assistant` | No | Yes |
 
@@ -20,7 +21,7 @@ Requirements: Node 20 or newer. There are no runtime npm dependencies.
 npm start
 ```
 
-Open <http://localhost:8787>. The library, book page, and reader work. The assistant opens, shows “What may I help you with?”, and reports that no AI provider is configured. It does not invent an answer.
+Open <http://localhost:8787>. The library, book page, reader, search, notebook, favorites, and statistics work. The assistant opens, shows “What may I help you with?”, and reports that no AI provider is configured. It does not invent an answer.
 
 ## Local assistant
 
@@ -61,6 +62,23 @@ Provider endpoints used by the adapters:
 - Google: `POST {GOOGLE_BASE_URL}/models/{model}:generateContent`
 
 The default base URLs are the public APIs for those services. You can change models with the `*_MODELS` and `*_DEFAULT_MODEL` variables.
+
+## Local-only reader data
+
+These keys live in the browser origin that serves the site:
+
+| Key | Contents |
+| --- | --- |
+| `bookroom.progress.v2.<slug>` | Chapter positions and completion |
+| `bookroom.reader.settings.v1` | Text size, line height, and width |
+| `bookroom.theme.v1` | Light, dark, or system theme |
+| `bookroom.ai.selection.v1` | Provider, model, and spoiler-protection choice |
+| `bookroom.library.v1` | Favorites, history, reading seconds, sessions, and reading days |
+| `bookroom.study.v1` | Chapter notes, saved passages, bookmarks, and personal character notes |
+
+Clearing site data removes these. Data on `http://localhost:8787` does not appear on the GitHub Pages site, and the reverse is also true. No account or cloud sync is provided.
+
+The saved-passage and character-note features are reader annotations only. They do not create canon character profiles and are not included in assistant retrieval.
 
 ## Put the reading site on GitHub Pages
 

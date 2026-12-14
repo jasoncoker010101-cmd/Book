@@ -310,3 +310,63 @@ test("bad requests and disallowed origins are rejected before any provider call"
   assert.equal(blocked.status, 403);
   assert.equal((await blocked.json()).error.code, "origin_not_allowed");
 });
+
+test("spoiler protection caps retrieval and prompt chapters to the reader's current chapter", async t => {
+  const prompts = [];
+  const upstream = await startUpstream((request, response, body) => {
+    const prompt = body?.messages?.at(-1)?.content || "";
+    prompts.push(prompt);
+    json(response, 200, {
+      choices: [{
+        message: {
+          content: JSON.stringify({
+            answer: "The available text does not answer that.",
+            status: "unanswered",
+            claims: [],
+            citations: [],
+            unanswered: ["The requested later event is not available."]
+          })
+        }
+      }]
+    });
+  });
+  t.after(() => close(upstream.server));
+
+  const app = await startApp({
+    OPENAI_API_KEY: "test-secret-key",
+    OPENAI_BASE_URL: `${upstream.url}/v1`,
+    OPENAI_MODELS: "gpt-test",
+    OPENAI_DEFAULT_MODEL: "gpt-test"
+  });
+  t.after(() => close(app.server));
+
+  const payload = {
+    messages: [{ role: "user", content: "What did the baker do when the guards reached the castle gate?" }],
+    novel: "gilded-fall",
+    context: { chapterNumber: 1, paragraphIndex: 0 }
+  };
+
+  const protectedResponse = await fetch(`${app.url}/api/assistant`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ...payload, spoilerProtection: true })
+  });
+  assert.equal(protectedResponse.status, 200);
+  const protectedData = await protectedResponse.json();
+  assert.equal(protectedData.meta.spoilerProtection, true);
+  assert.equal(protectedData.meta.spoilerLimit, 1);
+  assert.ok(prompts[0].includes("[gilded-fall:ch:1:"));
+  assert.ok(!prompts[0].includes("[gilded-fall:ch:2:"));
+  assert.match(prompts[0], /Spoiler protection: answers must stay within chapters 1 through 1/);
+
+  const openResponse = await fetch(`${app.url}/api/assistant`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ...payload, spoilerProtection: false })
+  });
+  assert.equal(openResponse.status, 200);
+  const openData = await openResponse.json();
+  assert.equal(openData.meta.spoilerProtection, false);
+  assert.equal(openData.meta.spoilerLimit, null);
+  assert.ok(prompts[1].includes("[gilded-fall:ch:2:"), "unprotected retrieval should include later chapters");
+});

@@ -12,7 +12,22 @@ The reading site works on GitHub Pages without a backend. The assistant needs th
 - `novels/` — novel metadata, unchanged chapter prose, and optional reference files
 - `server/` — static file server plus `/api/config`, `/api/health`, and `/api/assistant`
 - `shared/` — the Markdown parser shared by the reader and assistant
+- `assets/platform-state.js` — local favorites, reading history, reading time, notes, passages, and bookmarks
+- `assets/reader-tools.js` — across-chapter search, saved passages, bookmarks, notes, and fullscreen
 - `test/` — unit, API, and Playwright browser tests
+
+## Reader platform
+
+The reading experience now includes:
+
+- Continue reading, favorites, reading filters, reading statistics, and recent history on the library page.
+- A book page with progress, reading time, favorite control, and a private notes summary.
+- Across-chapter search that loads the real chapter files and jumps to the matching paragraph.
+- Saved passages, bookmarks, private chapter notes, and personal character notes in the reader.
+- Fullscreen, reading settings, themes, chapter navigation, and a compact assistant.
+- Optional spoiler protection for assistant retrieval, on by default.
+
+These personal features use browser `localStorage`. There are no accounts or cloud sync, so favorites, notes, and statistics do not move between browsers or between `localhost` and the GitHub Pages origin. Reader notes are private annotations; they are not canon profiles and are not sent to the assistant.
 
 ## Run locally
 
@@ -49,7 +64,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-See [docs/TESTING.md](docs/TESTING.md) for the exact coverage and limitations.
+Browser coverage includes library, book, reader, search, notebook, persistence, the assistant's missing-provider behavior, spoiler protection, and phone/tablet layout bounds. See [docs/TESTING.md](docs/TESTING.md) for the exact coverage and limitations.
 
 ## Deploy
 

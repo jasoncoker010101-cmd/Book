@@ -327,6 +327,10 @@ function assistantRoute({ config, providers, libraryStore }) {
     const currentChapter = novel && anchor
       ? novel.chapters.find(chapter => chapter.number === anchor.chapterNumber) || null
       : null;
+    const spoilerProtection = body.spoilerProtection === true;
+    const spoilerLimit = spoilerProtection && currentChapter
+      ? currentChapter.number
+      : null;
 
     const queries = [question];
     if (config.queryExpansion) {
@@ -346,7 +350,7 @@ function assistantRoute({ config, providers, libraryStore }) {
     const intent = detectChronologicalIntent(question);
     let retrieval;
     if (novel) {
-      const results = searchIndex(novel.index, queries, {
+      let results = searchIndex(novel.index, queries, {
         anchorText: anchor?.text || "",
         anchorSeq: anchor?.seq ?? null,
         beforeIntent: intent.before,
@@ -361,6 +365,13 @@ function assistantRoute({ config, providers, libraryStore }) {
         if (seen.has(result.doc.id)) continue;
         seen.add(result.doc.id);
         results.push(result);
+      }
+      if (spoilerLimit !== null) {
+        results = results.filter(result =>
+          result.doc.sourceType === "chapter" &&
+          Number.isInteger(result.doc.chapterNumber) &&
+          result.doc.chapterNumber <= spoilerLimit
+        );
       }
       retrieval = {
         novel,
@@ -391,6 +402,7 @@ function assistantRoute({ config, providers, libraryStore }) {
       library,
       novel,
       currentChapter,
+      spoilerLimit,
       maxTokens: config.maxAnswerTokens
     });
 
@@ -401,6 +413,8 @@ function assistantRoute({ config, providers, libraryStore }) {
         providerName: provider.label,
         model,
         retrieved: retrieval.results.length,
+        spoilerProtection: spoilerLimit !== null,
+        spoilerLimit,
         requestId
       }
     });

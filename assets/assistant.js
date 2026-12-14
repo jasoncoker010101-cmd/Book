@@ -28,7 +28,7 @@ let modelSelect;
 let settingsToggle;
 let modelLabel;
 let configuration = { status: "loading", providers: [], defaultProvider: null, limits: {} };
-let selection = { provider: null, model: null };
+let selection = { provider: null, model: null, spoilerProtection: true };
 let apiHistory = [];
 let pending = false;
 let returnFocus = null;
@@ -54,7 +54,11 @@ function loadSelection() {
   try {
     const stored = JSON.parse(localStorage.getItem(CONFIG_KEY) || "null");
     if (stored && typeof stored.provider === "string" && typeof stored.model === "string") {
-      selection = stored;
+      selection = {
+        provider: stored.provider,
+        model: stored.model,
+        spoilerProtection: stored.spoilerProtection !== false
+      };
     }
   } catch {
     // Ignore malformed local preferences.
@@ -75,7 +79,11 @@ function providerById(id) {
 
 function settleSelection() {
   if (!configuration.providers.length) {
-    selection = { provider: null, model: null };
+    selection = {
+      provider: null,
+      model: null,
+      spoilerProtection: selection.spoilerProtection !== false
+    };
     return;
   }
   let provider = providerById(selection.provider);
@@ -85,7 +93,11 @@ function settleSelection() {
   const model = provider.models.includes(selection.model)
     ? selection.model
     : provider.defaultModel;
-  selection = { provider: provider.id, model };
+  selection = {
+    provider: provider.id,
+    model,
+    spoilerProtection: selection.spoilerProtection !== false
+  };
 }
 
 function updateSettingsUI() {
@@ -139,6 +151,9 @@ function updateSettingsUI() {
         : "AI answers need an API key configured on the assistant server. No key is ever sent to this page.";
     }
   }
+
+  const spoiler = settingsNode?.querySelector("#assistant-spoiler");
+  if (spoiler) spoiler.checked = selection.spoilerProtection !== false;
 
   if (modelLabel) {
     const provider = providerById(selection.provider);
@@ -237,6 +252,13 @@ function createAssistantMarkup() {
           <span>Model</span>
           <select id="assistant-model"></select>
         </label>
+        <label class="assistant-spoiler-field">
+          <input id="assistant-spoiler" type="checkbox" checked>
+          <span>
+            Spoiler protection
+            <small>Limit answers to the chapter you are reading.</small>
+          </span>
+        </label>
         <p class="assistant-note" id="assistant-settings-note"></p>
       </div>
 
@@ -299,6 +321,7 @@ function openAssistant() {
   panel.inert = false;
   panel.setAttribute("aria-hidden", "false");
   panel.classList.add("is-open");
+  document.body.classList.add("assistant-open");
   toggleButton?.setAttribute("aria-expanded", "true");
   toggleButton?.setAttribute("aria-label", "Close book assistant");
   window.setTimeout(() => input?.focus(), 80);
@@ -307,6 +330,7 @@ function openAssistant() {
 function closeAssistant() {
   if (!panel || !panel.classList.contains("is-open")) return;
   panel.classList.remove("is-open");
+  document.body.classList.remove("assistant-open");
   panel.setAttribute("aria-hidden", "true");
   toggleButton?.setAttribute("aria-expanded", "false");
   toggleButton?.setAttribute("aria-label", "Open book assistant");
@@ -534,6 +558,7 @@ async function sendQuestion(question, { addUser = true } = {}) {
   }
   if (selection.provider) body.provider = selection.provider;
   if (selection.model) body.model = selection.model;
+  body.spoilerProtection = selection.spoilerProtection !== false;
 
   try {
     let response;
@@ -618,16 +643,32 @@ function bindAssistant() {
   providerSelect?.addEventListener("change", () => {
     const provider = providerById(providerSelect.value);
     if (!provider) return;
-    selection = { provider: provider.id, model: provider.defaultModel };
+    selection = {
+      provider: provider.id,
+      model: provider.defaultModel,
+      spoilerProtection: selection.spoilerProtection !== false
+    };
     saveSelection();
     updateSettingsUI();
   });
 
   modelSelect?.addEventListener("change", () => {
     if (!modelSelect.value) return;
-    selection = { provider: selection.provider, model: modelSelect.value };
+    selection = {
+      provider: selection.provider,
+      model: modelSelect.value,
+      spoilerProtection: selection.spoilerProtection !== false
+    };
     saveSelection();
     updateSettingsUI();
+  });
+
+  document.querySelector("#assistant-spoiler")?.addEventListener("change", event => {
+    selection = {
+      ...selection,
+      spoilerProtection: event.target.checked
+    };
+    saveSelection();
   });
 
   form?.addEventListener("submit", event => {

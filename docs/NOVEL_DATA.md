@@ -99,6 +99,12 @@ It must return an unanswered result when the supplied files do not establish an 
 
 Retrieval quality is still retrieval: a question that uses no names or concepts from the text may retrieve weak passages. Provider-assisted query expansion helps resolve pronouns and synonyms, but it is not a guarantee that every reasonable phrasing will find every passage.
 
+## Reader notes are separate from canon
+
+The notebook's chapter notes and character notes are private browser annotations. They are not written into `novels/`, are not included in assistant retrieval, and do not establish canon. Only chapter and reference files under `novels/` are used as assistant evidence.
+
+Across-chapter search also reads the actual chapter files at request time. Adding a chapter to `book.json` makes it available to the reader and search without a code change.
+
 ## Adding a novel without changing AI code
 
 1. Create `novels/<slug>/book.json`.

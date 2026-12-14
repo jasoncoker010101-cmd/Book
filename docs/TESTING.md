@@ -52,6 +52,7 @@ These use a local HTTP test server as an upstream provider. It is a test double 
 - Empty messages are rejected before a provider call.
 - Disallowed origins are rejected.
 - CORS and validation errors use structured error codes.
+- Spoiler protection caps retrieval and prompt chapter titles to the reader's current chapter.
 
 ### Browser tests
 
@@ -72,17 +73,27 @@ These use Chromium against the real reading pages and real chapter files.
 - The assistant opens with exactly “What may I help you with?”.
 - With no provider configured, the assistant shows an honest notice and an honest error after sending.
 - The assistant closes, sets `aria-hidden`, and returns to inert.
-- Mobile library and reader have no horizontal overflow.
-- The mobile assistant fits inside a 390×844 viewport and is shorter than the viewport.
+- Phone library and reader have no horizontal overflow.
+- A 768×1024 tablet view has no horizontal overflow on the library, book, and reader pages.
+- The assistant fits inside 390×844 and 768×1024 viewports and stays a compact sheet.
+- The desktop assistant's docked reading column does not overlap the panel.
+- Library favorites filter the collection and persist.
+- Across-chapter search returns real paragraph results, the custom clear control empties the field, and a missing term reports no matches.
+- Saved passages, chapter notes, bookmarks, and personal character notes survive a reload.
+- Library statistics and recent reading appear after those actions.
 - A chapter number that is not in the book shows the recoverable missing-chapter error.
 - No page-level JavaScript exceptions occur in those flows.
+
+Additional manual browser checks were run at 390 px, 768 px, and 1280 px in light and dark themes, covering the library, book page, reader, search dialog, notebook, and assistant. The pages had no page errors or console errors in those normal flows. With `prefers-reduced-motion: reduce`, computed animation durations collapse to `0.00001s` on the library and reader.
 
 ## What is not covered
 
 - Live calls to OpenAI, Anthropic, or Google. No provider credentials were supplied, so a real external API connection has not been verified.
 - Answer quality from a live language model. Retrieval and validation are tested; model judgment is not guaranteed.
 - A deployed assistant host. No hosting service or subscription was purchased.
-- Pixel-by-pixel visual snapshots. The interface was inspected at desktop and phone sizes manually, and layout bounds are asserted in the browser suite.
+- Pixel-by-pixel visual snapshots. Screenshots were inspected at phone, tablet, and desktop widths, but no visual-diff baseline is stored.
 - Multi-instance rate limiting. The limiter is in-memory per process.
+- Accounts, cloud sync, uploads, comments, public profiles, and community features, which are not implemented.
+- Generated canon character profiles, relationship graphs, or event timelines. The notebook character notes are manual reader notes.
 
 Do not describe the local upstream test double as proof that a live provider works. It proves the adapter and server path, not the provider account, key, quota, or model access.

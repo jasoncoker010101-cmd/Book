@@ -2,8 +2,18 @@ import { loadLibraryIndex, loadBookBySlug, readerHref, ContentError } from "./da
 import { readProgress, getContinueTarget, chapterReadingState } from "./progress.js";
 import { coverMarkup, escapeHTML, formatPercent, progressMarkup } from "./render.js";
 import { setReaderContext } from "./context.js";
+import {
+  annotationCounts,
+  annotationsFor,
+  formatDuration,
+  formatWhen,
+  isFavorite,
+  statsFor,
+  toggleFavorite
+} from "./platform-state.js";
 
 const main = document.querySelector("#main");
+let currentBook = null;
 
 function chapterRows(book, progress) {
   return book.chapters.map((chapter, index) => {
@@ -28,7 +38,48 @@ function chapterRows(book, progress) {
   }).join("");
 }
 
+function studyPanel(book) {
+  const annotations = annotationsFor(book.slug);
+  const counts = annotationCounts(book.slug);
+  if (!counts.total) return "";
+  const bookmarks = [...annotations.bookmarks].reverse().slice(0, 3);
+  const parts = [
+    `${counts.notes} chapter note${counts.notes === 1 ? "" : "s"}`,
+    `${counts.saved} saved passage${counts.saved === 1 ? "" : "s"}`,
+    `${counts.bookmarks} bookmark${counts.bookmarks === 1 ? "" : "s"}`,
+    `${counts.characters} character note${counts.characters === 1 ? "" : "s"}`
+  ];
+  return `
+    <section class="book-study-section" aria-labelledby="book-study-heading">
+      <div class="section-heading section-heading-plain">
+        <h2 id="book-study-heading">Your notes</h2>
+        <span>Private to this browser</span>
+      </div>
+      <p class="book-study-counts">${parts.join(" · ")}</p>
+      ${bookmarks.length ? `
+        <ol class="book-bookmark-list">
+          ${bookmarks.map(item => {
+            const chapter = book.chapters.find(chapter => chapter.number === item.chapterNumber);
+            if (!chapter) return "";
+            return `
+              <li>
+                <a href="${escapeHTML(readerHref(book, chapter, {
+                  paragraph: Number.isInteger(item.paragraphIndex) ? item.paragraphIndex : null
+                }))}">
+                  <span>Chapter ${chapter.number} · ${escapeHTML(item.chapterTitle || chapter.title || "")}</span>
+                  <span>${escapeHTML(formatWhen(item.createdAt))}</span>
+                </a>
+              </li>
+            `;
+          }).join("")}
+        </ol>
+      ` : ""}
+    </section>
+  `;
+}
+
 function renderBook(book) {
+  currentBook = book;
   const progress = readProgress(book.slug, book);
   const target = getContinueTarget(book, progress);
   const started = target.started;
@@ -49,6 +100,8 @@ function renderBook(book) {
   const secondary = started && !target.finished
     ? `<a class="button button-quiet" href="${escapeHTML(readerHref(book, book.chapters[0]))}">Start from the beginning</a>`
     : "";
+  const favorite = isFavorite(book.slug);
+  const stats = statsFor(book.slug);
 
   const progressPanel = started
     ? `
@@ -61,6 +114,7 @@ function renderBook(book) {
         <p>${target.finished
           ? "You have reached the end of the available chapters."
           : `Continue at Chapter ${target.chapter.number} · ${escapeHTML(target.chapter.title || "")}`}</p>
+        ${stats.seconds > 0 ? `<p>${escapeHTML(formatDuration(stats.seconds))} of reading recorded on this device.</p>` : ""}
       </section>
     `
     : "";
@@ -89,10 +143,19 @@ function renderBook(book) {
               <span class="button-meta">${primaryMeta}</span>
             </a>
             ${secondary}
+            <button class="button button-quiet book-favorite${favorite ? " is-favorite" : ""}" type="button"
+              data-detail-favorite aria-pressed="${favorite}">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3.8l2.5 5 5.5.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.5-.8 2.5-5z"></path>
+              </svg>
+              <span>${favorite ? "Favorited" : "Add to favorites"}</span>
+            </button>
           </div>
           ${progressPanel}
         </div>
       </section>
+
+      ${studyPanel(book)}
 
       <section class="chapters-section" aria-labelledby="chapters-heading">
         <div class="section-heading">
@@ -109,6 +172,11 @@ function renderBook(book) {
   `;
 
   document.title = `${book.title} — novel`;
+  document.querySelector("[data-detail-favorite]")?.addEventListener("click", () => {
+    toggleFavorite(book.slug);
+    renderBook(book);
+    document.querySelector("[data-detail-favorite]")?.focus({ preventScroll: true });
+  });
   setReaderContext({
     novel: book.slug,
     novelTitle: book.title,
